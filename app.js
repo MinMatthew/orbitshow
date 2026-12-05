@@ -2,7 +2,7 @@ import { $, icon, escapeHTML as esc, toast, readStore, writeStore } from './lib.
 import { countries, countryByCode, hasRanks, detectCountry, savedServiceCountry, saveServiceCountry } from './data.js';
 import { createGlobe } from './globe.js';
 import { setupPWA } from './pwa.js';
-import { applyLocale, countryLabel, t, lang, SUPPORTED, LANG_NAMES, setLangPref } from './i18n.js';
+import { applyLocale, countryLabel, originLabel, t, lang, SUPPORTED, LANG_NAMES, setLangPref } from './i18n.js';
 import { loadIndex, loadRanks, WORLD, SERVICES, posterUrl, displayTitle, synopsis, isAvailable, trailerId } from './ranks.js';
 import { genreNames } from './genres.js';
 import { renderUpdates } from './updates.js';
@@ -177,10 +177,15 @@ function renderMessage(title, body, retry = false) {
   if (retry) $('retry').onclick = () => show();
 }
 
+function originNames(entry, max) {
+  return (entry.tmdb?.originCountries ?? []).slice(0, max).map(originLabel);
+}
+
 function renderRank(entry) {
   const button = document.createElement('button');
   button.type = 'button';
   button.className = 'rank-row';
+  const origin = originNames(entry, 2);
   const genres = genreNames(entry.tmdb?.genreIds, 2);
   const onService = isAvailable(entry, home.code);
   const poster = posterUrl(entry.tmdb?.posterPath, 'w154');
@@ -188,7 +193,7 @@ function renderRank(entry) {
   const availability = t(onService ? 'ui.availYes' : 'ui.availNo', { cc: home.code.toUpperCase(), service: serviceName() });
   button.innerHTML = `<span class="rank-num">${entry.rank}</span>`
     + `<span class="poster">${poster ? `<img src="${esc(poster)}" alt="" loading="lazy" decoding="async">` : icon(entry.type)}</span>`
-    + `<span class="row-meta"><strong>${esc(displayTitle(entry))}</strong><small>${esc(genres.join(' · ') || t('ui.genreNone'))}</small>`
+    + `<span class="row-meta"><strong>${esc(displayTitle(entry))}</strong><small>${esc([...origin, ...genres].join(' · ') || t('ui.genreNone'))}</small>`
     + `<span class="badge ${onService ? 'ok' : 'no'}">${icon(onService ? 'check' : 'x')}${esc(availability)}</span></span>`
     + `<span class="score${rating == null ? ' none' : ''}" title="${esc(t('ui.rating'))}">${icon('star')}<b>${rating == null ? '—' : rating.toFixed(1)}</b></span>`;
   button.querySelector('img')?.addEventListener('error', event => { event.target.parentElement.innerHTML = icon(entry.type); }, { once: true });
@@ -276,6 +281,7 @@ function openDetail(entry) {
   const listing = entry.listing;
   const meta = [
     t(entry.type === 'tv' ? 'ui.typeTv' : 'ui.typeFilm'),
+    originNames(entry, 3).join(', ') || null,
     info?.year,
     info?.seasons ? t('detail.seasons', { n: info.seasons }) : null,
     entry.type === 'film' && info?.runtime ? t('detail.runtime', { n: info.runtime }) : null,
@@ -288,6 +294,13 @@ function openDetail(entry) {
     ? `<span class="chip">${esc(t('ui.ratingNone'))}</span>`
     : `<span class="chip rating">${icon('star')}<b>${info.rating.toFixed(1)}</b><small>${esc(t('ui.votes', { n: (info.voteCount || 0).toLocaleString(lang) }))}</small></span>`;
   const count = entry.availability.countries.length;
+  const loved = Object.entries(entry.availability.rankedIn ?? {}).map(([code, spot]) => ({ place: countryByCode(code), spot })).filter(({ place }) => place && hasRanks(place));
+  const lovedHtml = loved.length
+    ? `<div class="detail-loved"><h3>${esc(t('detail.lovedIn'))}</h3><div class="detail-countries">${loved.map(({ place, spot }) => {
+      const name = countryLabel(place).name;
+      return `<button type="button" class="chip country-chip" data-country="${esc(place.code)}" title="${esc(t('detail.rankIn', { rank: spot, scope: name }))}">${esc(name)}<small>#${spot}</small></button>`;
+    }).join('')}</div></div>`
+    : '';
   const trailer = trailerId(entry);
   $('detail-body').innerHTML = `<div class="detail-hero${poster ? '' : ' no-poster'}">${poster ? `<img class="detail-poster" src="${esc(poster)}" alt="${esc(t('detail.poster', { title }))}">` : icon(entry.type)}</div>`
     + '<div class="detail-content">'
@@ -295,6 +308,7 @@ function openDetail(entry) {
     + `<h2 id="detail-title">${esc(title)}</h2>`
     + `<p class="detail-meta">${esc(meta.join(' · '))}</p>`
     + `<div class="detail-chips">${ratingChip}${genres.map(name => `<span class="chip">${esc(name)}</span>`).join('')}</div>`
+    + lovedHtml
     + `<div class="detail-service ${onService ? 'ok' : 'no'}">${icon(onService ? 'check' : 'x')}<span>${esc(t(onService ? 'ui.availYesLong' : 'ui.availNoLong', { country: homeName, service: serviceName() }))}${count ? `<small>${esc(t('ui.availCount', { n: count, service: serviceName() }))}</small>` : ''}</span></div>`
     + (trailer ? `<button class="trailer-button" id="trailer-open" type="button">${icon('play')}<span>${esc(t('detail.trailer'))}</span></button>` : '')
     + `<h3>${esc(t('detail.synopsis'))}</h3><p class="detail-synopsis">${esc(synopsis(entry) || t('detail.noSynopsis'))}</p>`
@@ -309,6 +323,14 @@ function openDetail(entry) {
     hero.classList.add('no-poster');
     hero.innerHTML = icon(entry.type);
   }, { once: true });
+  // Opens that country's ranking on the globe screen, on the same drama/movie tab as this title.
+  $('detail-body').querySelectorAll('[data-country]').forEach(button => {
+    button.onclick = () => {
+      $('detail-dialog').close();
+      selectCountry(countryByCode(button.dataset.country));
+      showTab(entry.type);
+    };
+  });
   // The player is only created on tap, so opening a title never contacts YouTube.
   if (trailer) {
     $('trailer-open').onclick = event => {

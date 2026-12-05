@@ -1,4 +1,5 @@
 import { UI } from './ui-strings.js';
+import { countryByCode } from './data.js';
 
 const escapeHTML = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -62,4 +63,11 @@ export function countryLabel(country) {
   }
   const sub = nameLang === 'en' || name.toUpperCase() === english.toUpperCase() ? '' : english.toUpperCase();
   return { name, sub };
+}
+
+// Where a title was produced, e.g. "일본". Falls back to the country list, then the upper-case code.
+export function originLabel(code) {
+  const known = countryByCode(code);
+  if (known) return countryLabel(known).name;
+  try { return regionNames?.of(String(code).toUpperCase()) || String(code).toUpperCase(); } catch { return String(code).toUpperCase(); }
 }

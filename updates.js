@@ -1,6 +1,18 @@
 // Newest first. Each entry lists what got better for users, per language; `en` is the fallback.
 export const UPDATES = [
   {
+    date: '2026-12-05',
+    notes: {
+      en: ['Each title now shows the country it was made in, in the list and in the detail view.', 'The detail view has a new "Countries where this title is loved" section.'],
+      ko: ['작품마다 제작 국가가 목록과 상세 화면에 표시돼요.', '작품 상세 화면에 "이 작품이 사랑받고 있는 나라"가 생겼어요.'],
+      ja: ['作品ごとの制作国が、一覧と詳細画面に表示されます。', '作品の詳細画面に「この作品が愛されている国」が追加されました。'],
+      zh: ['每部作品的制作国家现在会显示在列表和详情页中。', '作品详情页新增了“这部作品深受喜爱的国家”。'],
+      es: ['Cada título muestra ahora su país de producción, en la lista y en los detalles.', 'La ventana de detalles tiene una nueva sección: «Países donde triunfa este título».'],
+      fr: ['Chaque titre affiche désormais son pays de production, dans la liste et dans la fiche détaillée.', 'La fiche détaillée comporte une nouvelle section : « Pays où ce titre est plébiscité ».'],
+      de: ['Jeder Titel zeigt jetzt sein Produktionsland, in der Liste und im Detailfenster.', 'Das Detailfenster hat einen neuen Bereich: „Hier kommt dieser Titel gut an“.']
+    }
+  },
+  {
     date: '2026-11-13',
     notes: {
       en: ['A Share the app with a friend button is here.'],

@@ -118,6 +118,12 @@ def provider_countries(data):
     }
 
 
+def origin_countries(data):
+    """Countries the title was made in: TMDb's origin_country, else the production countries (lower-case ISO 3166-1)."""
+    codes = data.get("origin_country") or [c.get("iso_3166_1") for c in data.get("production_countries") or []]
+    return list(dict.fromkeys(code.lower() for code in codes if isinstance(code, str) and re.fullmatch(r"[A-Za-z]{2}", code)))
+
+
 def build(kind, data, confidence, today):
     overview = {"en": data.get("overview") or ""}
     titles = {}
@@ -141,6 +147,7 @@ def build(kind, data, confidence, today):
         "title": data.get("name") or data.get("title"),
         "originalTitle": data.get("original_name") or data.get("original_title"),
         "originalLanguage": {"cn": "zh"}.get(data.get("original_language"), data.get("original_language")),
+        "originCountries": origin_countries(data),
         "year": int(release[:4]) if release[:4].isdigit() else None,
         "genreIds": [g["id"] for g in data.get("genres", [])],
         "rating": round(data["vote_average"], 1) if votes else None,
@@ -242,7 +249,7 @@ def main():
         age = date.today() - date.fromisoformat(old["checkedAt"])
         if old["status"] == "matched":
             # Entries cached before a field existed are filled in on the next run.
-            return "refresh" if age >= REFRESH_AFTER or any(field not in old for field in ("trailers", "originalLanguage", "streaming")) else None
+            return "refresh" if age >= REFRESH_AFTER or any(field not in old for field in ("trailers", "originalLanguage", "streaming", "originCountries")) else None
         return "match" if age >= RETRY_UNMATCHED_AFTER else None
 
     todo = [(key, job, action) for key, job in jobs.items() if (action := due(key, job))][:limit]

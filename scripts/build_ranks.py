@@ -19,7 +19,7 @@ CACHE = ROOT / "data" / "tmdb-cache.json"
 OUT = ROOT / "ranks"
 SCHEMA = 1
 KINDS = ("tv", "film")
-TMDB_FIELDS = ("id", "mediaType", "title", "originalTitle", "originalLanguage", "year", "genreIds", "rating", "voteCount", "posterPath", "runtime", "seasons", "overview", "titles", "trailers", "confidence")
+TMDB_FIELDS = ("id", "mediaType", "title", "originalTitle", "originalLanguage", "originCountries", "year", "genreIds", "rating", "voteCount", "posterPath", "runtime", "seasons", "overview", "titles", "trailers", "confidence")
 
 
 def now():
@@ -35,12 +35,13 @@ def lookup_key(service, kind, row):
 
 
 def presence(service, blocks):
-    """Where each title ranked: a spot in a country's list is itself proof that the service carries it there."""
+    """Where each title ranked, and at which spot: a place in a country's list is itself proof that the service carries it there."""
     seen = {}
     for cc, block in blocks.items():
         for kind in KINDS:
             for row in block[kind]:
-                seen.setdefault(lookup_key(service, kind, row), set()).add(cc)
+                spots = seen.setdefault(lookup_key(service, kind, row), {})
+                spots[cc] = min(spots.get(cc, row["rank"]), row["rank"])
     return seen
 
 
@@ -48,7 +49,8 @@ def make_entry(service, kind, row, items, seen):
     key = lookup_key(service, kind, row)
     hit = items.get(key)
     tmdb = {f: hit[f] for f in TMDB_FIELDS if f in hit} if hit and hit.get("status") == "matched" else None
-    countries = set(seen.get(key, ()))
+    ranked = seen.get(key, {})
+    countries = set(ranked)
     if tmdb:
         countries |= set(hit.get("streaming", {}).get(service, []))
     return {
@@ -56,7 +58,8 @@ def make_entry(service, kind, row, items, seen):
         "type": kind,
         "listing": {k: v for k, v in row.items() if k not in ("rank", "id")},
         "tmdb": tmdb,
-        "availability": {"countries": sorted(countries)},
+        # Best spots first, so the detail popup lists where the title does best.
+        "availability": {"countries": sorted(countries), "rankedIn": dict(sorted(ranked.items(), key=lambda spot: (spot[1], spot[0])))},
     }
 
 

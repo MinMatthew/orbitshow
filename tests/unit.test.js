@@ -58,12 +58,15 @@ function checkEntry(entry, kind, service, where) {
   if (service === 'netflix') assert.ok(Number.isInteger(entry.listing.weeksInTop10), `${where}: weeks`);
   assert.ok(Array.isArray(entry.availability.countries), `${where}: availability`);
   assert.ok(entry.availability.countries.every(c => /^[a-z]{2}$/.test(c)), `${where}: country codes`);
+  const rankedIn = entry.availability.rankedIn ?? {};
+  assert.ok(Object.entries(rankedIn).every(([c, spot]) => /^[a-z]{2}$/.test(c) && Number.isInteger(spot) && spot >= 1 && spot <= 10 && entry.availability.countries.includes(c)), `${where}: ranked countries`);
   if (entry.tmdb) {
     const { tmdb } = entry;
     assert.ok(Number.isInteger(tmdb.id) && tmdb.title && Array.isArray(tmdb.genreIds), `${where}: tmdb shape`);
     assert.ok(tmdb.rating === null || (tmdb.rating >= 0 && tmdb.rating <= 10), `${where}: rating`);
     assert.ok(tmdb.posterPath === null || /^\/[\w.-]+$/.test(tmdb.posterPath), `${where}: poster path`);
     assert.equal(typeof tmdb.overview, 'object');
+    assert.ok((tmdb.originCountries ?? []).every(c => /^[a-z]{2}$/.test(c)), `${where}: origin countries`);
     assert.ok(Object.values(tmdb.trailers ?? {}).every(id => /^[\w-]{11}$/.test(id)), `${where}: trailer ids`);
   }
 }

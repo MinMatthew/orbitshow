@@ -458,6 +458,14 @@ dialog [data-close] svg { width: 16px; height: 16px; stroke-linecap: round; }
 .chip.rating b { color: #fff; }
 .chip small { color: var(--muted); font-size: 10px; }
 
+.detail-loved { margin-top: 16px; }
+.detail-loved h3 { margin: 0; font-size: 14px; }
+.detail-countries { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.country-chip { cursor: pointer; transition: background-color .15s; }
+.country-chip:hover { background: rgba(var(--accent-rgb), .3); }
+.country-chip:active { background: rgba(var(--accent-rgb), .5); }
+.detail-loved + .detail-service { margin-top: 12px; }
+
 .detail-service {
   display: flex;
   align-items: flex-start;

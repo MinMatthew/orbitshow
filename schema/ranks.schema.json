@@ -268,6 +268,18 @@
                 "pattern": "^[a-z]{2}$"
               },
               "description": "Countries where the title streams on this service: places it ranked plus TMDb flatrate providers (Netflix 8, Disney+ 337). Used to answer 'is it available in my country?'."
+            },
+            "rankedIn": {
+              "type": "object",
+              "propertyNames": {
+                "pattern": "^[a-z]{2}$"
+              },
+              "additionalProperties": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 10
+              },
+              "description": "Countries whose list ranks this title, mapped to its spot there, best spot first. Shown in the detail popup as the places that love it."
             }
           }
         }
@@ -310,6 +322,15 @@
             "null"
           ],
           "description": "ISO 639-1 language of the original title; shown when it matches the UI language and no translation exists."
+        },
+        "originCountries": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z]{2}$"
+          },
+          "description": "Countries the title was produced in (TMDb origin_country, else production countries). Shown on each row so a drama's country is its own, not the viewer's."
         },
         "year": {
           "type": [

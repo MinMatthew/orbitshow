@@ -97,6 +97,7 @@ class TmdbStep(unittest.TestCase):
             "id": 42, "name": "Lupin", "original_name": "Lupin", "first_air_date": "2021-01-08",
             "genres": [{"id": 18}, {"id": 80}], "vote_average": 7.84, "vote_count": 100,
             "poster_path": "/p.jpg", "overview": "English text", "number_of_seasons": 3, "episode_run_time": [45],
+            "origin_country": ["FR", "fr", "BE"],
             "translations": {"translations": [
                 {"iso_639_1": "ko", "iso_3166_1": "KR", "data": {"name": "뤼팽", "overview": "한국어"}},
                 {"iso_639_1": "xx", "iso_3166_1": "XX", "data": {"name": "ignored", "overview": "ignored"}},
@@ -116,6 +117,10 @@ class TmdbStep(unittest.TestCase):
         self.assertEqual(record["titles"], {"ko": "뤼팽"})
         self.assertEqual(record["streaming"], {"netflix": ["fr", "kr"], "disney": ["fr", "us"]})
         self.assertEqual(record["mediaType"], "tv")
+        self.assertEqual(record["originCountries"], ["fr", "be"])
+        movie = {"id": 1, "title": "M", "production_countries": [{"iso_3166_1": "JP"}, {"iso_3166_1": "KR"}]}
+        self.assertEqual(fetch_tmdb.build("film", movie, 1.0, "2026-11-10")["originCountries"], ["jp", "kr"])
+        self.assertEqual(fetch_tmdb.build("film", {"id": 2, "title": "N"}, 1.0, "2026-11-10")["originCountries"], [])
         self.assertEqual(fetch_tmdb.build("tv", {**data, "original_language": "cn"}, 1.0, "2026-11-10")["originalLanguage"], "zh")
 
     def test_trailers_pick_the_best_official_youtube_trailer_per_language(self):
@@ -155,7 +160,22 @@ class MergeStep(unittest.TestCase):
         entry = build_ranks.make_entry("netflix", "tv", self.ROW, {}, seen)
         self.assertIsNone(entry["tmdb"])
         self.assertEqual(entry["availability"]["countries"], ["fr", "kr"])
+        self.assertEqual(entry["availability"]["rankedIn"], {"fr": 1, "kr": 1})
         self.assertEqual(entry["listing"], {"title": "Lupin", "seasonTitle": None, "weeksInTop10": 1})
+
+    def test_ranked_countries_are_listed_best_spot_first_and_exclude_streaming_only_countries(self):
+        blocks = {
+            "kr": {"tv": [{"rank": 4, "title": "Lupin"}], "film": []},
+            "de": {"tv": [{"rank": 2, "title": "Lupin"}, {"rank": 9, "title": "Lupin"}], "film": [{"rank": 1, "title": "Lupin"}]},
+            "fr": {"tv": [{"rank": 2, "title": "Lupin"}], "film": []},
+        }
+        seen = build_ranks.presence("netflix", blocks)
+        items = {"tv:lupin": {"status": "matched", "id": 42, "mediaType": "tv", "title": "Lupin", "genreIds": [], "rating": None,
+                              "posterPath": None, "overview": {}, "confidence": 1.0, "streaming": {"netflix": ["us"]}}}
+        entry = build_ranks.make_entry("netflix", "tv", {"rank": 2, "title": "Lupin"}, items, seen)
+        self.assertEqual(list(entry["availability"]["rankedIn"].items()), [("de", 2), ("fr", 2), ("kr", 4)])
+        self.assertIn("us", entry["availability"]["countries"])
+        self.assertNotIn("us", entry["availability"]["rankedIn"])
 
     def test_matched_titles_merge_tmdb_and_ranked_countries(self):
         seen = build_ranks.presence("netflix", self.NETFLIX)
